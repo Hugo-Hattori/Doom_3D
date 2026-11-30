@@ -61,6 +61,7 @@ python main.py
 ### 既知の問題・制限事項
 * **クリア画面・複数ステージの未実装:** 現在は1ステージ構成となっており、全NPCを倒した際の「ゲームクリア画面」や次ステージへの遷移機能は未実装です。
 * **未使用ファイルの残存:** 開発初期のテスト用ファイルである `rayCastingGame.py` が残っていますが、`main.py` からは参照されていません。
+* **Windows Application Control による制限:** 組織管理端末など Application Control（スマートアプリコントロール等）が有効な環境では、`pygame` / `pygame-ce` に含まれる未署名のネイティブDLL（SDL2関連）の読み込みがブロックされ、ローカル起動できない場合があります。
 
 ### クレジット
 * **ベースとなったプログラム・参考資料:** **Coder Space (Stanislav Petrov)** 氏による Python レイキャスティングFPS制作チュートリアルをベースに構築・改良しました。
@@ -127,6 +128,7 @@ python main.py
 ### Known Issues & Limitations
 * **Single Level / No Victory Screen:** The game currently features a single map (`map.py`) and automatically resets upon Game Over, without a dedicated "Stage Clear" screen when all NPCs are defeated.
 * **Unused Legacy File:** `rayCastingGame.py` is an early prototype file and is not used by `main.py`.
+* **Windows Application Control Restriction:** On organization-managed devices with Application Control (such as Smart App Control) enabled, unsigned native DLLs (SDL2 libraries) bundled with `pygame` / `pygame-ce` may be blocked from loading, preventing local execution.
 
 ### Credits
 * **Base Program & Tutorial:** Inspired by and adapted from the *Creating a DOOM-style 3D Game in Python* raycasting tutorial by **Coder Space (Stanislav Petrov)**.
