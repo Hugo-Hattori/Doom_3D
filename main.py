@@ -100,6 +100,7 @@ class Game:
         # Reset display subsystem before switching from unscaled menu to pg.SCALED
         pg.display.quit()
         pg.display.init()
+        pg.time.set_timer(self.global_event, 40)
         self.screen = pg.display.set_mode(settings.RES, pg.SCALED)
 
     def new_game(self):
