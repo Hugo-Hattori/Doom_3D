@@ -157,6 +157,7 @@ class Game:
         self.screen = pg.display.set_mode(settings.RES, pg.SCALED)
 
     def new_game(self):
+        self.victory_timer = None
         self.map = map_module.Map(self)
         self.player = player_module.Player(self)
         self.object_renderer = object_render_module.ObjectRenderer(self)
@@ -171,6 +172,7 @@ class Game:
         self.raycasting.update()
         self.object_handler.update()
         self.weapon.update()
+        self.check_victory()
         pg.display.flip()
         self.delta_time = self.clock.tick(settings.FPS)
         pg.display.set_caption(f'{self.clock.get_fps() :.1f}')
@@ -194,6 +196,18 @@ class Game:
             elif event.type == self.global_event:
                 self.global_trigger = True
             self.player.single_fire_event(event)
+
+    def check_victory(self):
+        if all(not npc.alive for npc in self.object_handler.npc_list):
+            if self.victory_timer is None:
+                self.victory_timer = pg.time.get_ticks()
+            # Wait 1.2s so the final enemy's death animation finishes playing
+            elif pg.time.get_ticks() - self.victory_timer > 1200:
+                self.object_renderer.victory()
+                pg.display.flip()
+                pg.time.delay(2500)
+                pg.quit()
+                sys.exit()
 
     def run_game(self):
         while True:

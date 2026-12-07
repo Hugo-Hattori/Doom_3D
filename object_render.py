@@ -27,6 +27,24 @@ class ObjectRenderer:
     def game_over(self):
         self.screen.blit(self.game_over_image, (0, 0))
 
+    def victory(self):
+        overlay = pg.Surface(settings.RES, pg.SRCALPHA)
+        overlay.fill((10, 20, 15, 200))
+        self.screen.blit(overlay, (0, 0))
+
+        title_size = int(110 * (settings.HEIGHT / 900))
+        sub_size = int(36 * (settings.HEIGHT / 900))
+        font_title = pg.font.SysFont("arial", title_size, bold=True)
+        font_sub = pg.font.SysFont("arial", sub_size)
+
+        title_surf = font_title.render("VICTORY!", True, (60, 220, 100))
+        sub_surf = font_sub.render("All enemies defeated. Closing game...", True, (230, 230, 230))
+
+        self.screen.blit(title_surf, (settings.HALF_WIDTH - title_surf.get_width() // 2,
+                                      settings.HALF_HEIGHT - title_surf.get_height()))
+        self.screen.blit(sub_surf, (settings.HALF_WIDTH - sub_surf.get_width() // 2,
+                                    settings.HALF_HEIGHT + 20))
+
     def draw_player_health(self):
         health = str(self.game.player.health)
         for i, char in enumerate(health):
