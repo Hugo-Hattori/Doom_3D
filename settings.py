@@ -43,6 +43,14 @@ AVAILABLE_RESOLUTIONS = [
     (1920, 1080),
 ]
 
+
+AVAILABLE_SENSIBILITIES = [
+    ("Low", 0.0001),
+    ("Medium", 0.00015),
+    ("High", 0.00025),
+]
+
+
 def set_resolution(width, height):
     global RES, WIDTH, HEIGHT, HALF_WIDTH, HALF_HEIGHT
     global NUM_RAYS, HALF_NUM_RAYS, DELTA_ANGLE, SCREEN_DIST, SCALE
@@ -61,3 +69,8 @@ def set_resolution(width, height):
 
     MOUSE_BORDER_LEFT = int(WIDTH * 0.1)
     MOUSE_BORDER_RIGHT = int(WIDTH * 0.9)
+
+
+def set_mouse_sensibility(value):
+    global MOUSE_SENSIBILITY
+    MOUSE_SENSIBILITY = value

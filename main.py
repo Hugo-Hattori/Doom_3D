@@ -19,54 +19,91 @@ class Game:
         self.delta_time = 1
         self.global_trigger = False
         self.global_event = pg.USEREVENT + 0
-        pg.time.set_timer(self.global_event, 40)
 
-        # Show resolution menu before initializing game objects
-        chosen_w, chosen_h = self.select_resolution_menu()
-        self.apply_resolution(chosen_w, chosen_h)
+        # Show setup menu for resolution and mouse sensitivity
+        (chosen_w, chosen_h), chosen_sens = self.setup_menu()
+        self.apply_settings(chosen_w, chosen_h, chosen_sens)
 
         pg.mouse.set_visible(False)
         pg.event.set_grab(True)
         self.new_game()
 
-    def select_resolution_menu(self):
-        menu_screen = pg.display.set_mode((800, 600))
-        pg.display.set_caption("Doom 3D - Select Resolution")
+    def setup_menu(self):
+        menu_screen = pg.display.set_mode((800, 620))
+        pg.display.set_caption("Doom 3D - Game Setup")
         pg.mouse.set_visible(True)
         pg.event.set_grab(False)
 
-        font_title = pg.font.SysFont("arial", 42, bold=True)
-        font_item = pg.font.SysFont("arial", 30)
-        font_hint = pg.font.SysFont("arial", 20)
+        font_title = pg.font.SysFont("arial", 38, bold=True)
+        font_section = pg.font.SysFont("arial", 22, bold=True)
+        font_item = pg.font.SysFont("arial", 26)
+        font_hint = pg.font.SysFont("arial", 18)
 
         resolutions = settings.AVAILABLE_RESOLUTIONS
-        selected = 2  # Default highlight: 1600x900
+        sensitivities = settings.AVAILABLE_SENSIBILITIES
+        res_idx = 2   # Default: 1600 x 900
+        sens_idx = 1  # Default: Medium (0.0003)
+        focus_row = 0 # 0..3 = resolution rows, 4 = sensitivity row
 
         while True:
             menu_screen.fill((20, 20, 25))
-            title_surf = font_title.render("SELECT RESOLUTION", True, (220, 50, 50))
-            menu_screen.blit(title_surf, (400 - title_surf.get_width() // 2, 80))
+            title_surf = font_title.render("DOOM 3D - SETUP", True, (220, 50, 50))
+            menu_screen.blit(title_surf, (400 - title_surf.get_width() // 2, 35))
+
+            res_header = font_section.render("RESOLUTION", True, (180, 180, 190))
+            menu_screen.blit(res_header, (400 - res_header.get_width() // 2, 100))
 
             mouse_pos = pg.mouse.get_pos()
-            option_rects = []
+            res_rects = []
 
             for i, (w, h) in enumerate(resolutions):
-                rect = pg.Rect(250, 190 + i * 65, 300, 50)
-                option_rects.append((rect, i))
+                rect = pg.Rect(250, 135 + i * 55, 300, 44)
+                res_rects.append((rect, i))
                 if rect.collidepoint(mouse_pos):
-                    selected = i
+                    focus_row = i
 
-                is_selected = (i == selected)
+                is_selected = (i == res_idx)
+                is_focused = (focus_row == i)
                 bg_color = (180, 40, 40) if is_selected else (45, 45, 55)
-                text_color = (255, 255, 255) if is_selected else (190, 190, 190)
+                border_color = (255, 220, 100) if is_focused else bg_color
 
                 pg.draw.rect(menu_screen, bg_color, rect, border_radius=8)
-                label = font_item.render(f"{w} x {h}", True, text_color)
+                pg.draw.rect(menu_screen, border_color, rect, width=2, border_radius=8)
+                label = font_item.render(f"{w} x {h}", True, (255, 255, 255))
                 menu_screen.blit(label, (rect.centerx - label.get_width() // 2,
                                          rect.centery - label.get_height() // 2))
 
-            hint_surf = font_hint.render("Use UP/DOWN + ENTER or Click to Start", True, (150, 150, 150))
-            menu_screen.blit(hint_surf, (400 - hint_surf.get_width() // 2, 500))
+            # Sensitivity selector row
+            sens_row_idx = len(resolutions)
+            sens_header = font_section.render("MOUSE SENSITIVITY", True, (180, 180, 190))
+            menu_screen.blit(sens_header, (400 - sens_header.get_width() // 2, 375))
+
+            sens_rect = pg.Rect(250, 410, 300, 48)
+            if sens_rect.collidepoint(mouse_pos):
+                focus_row = sens_row_idx
+
+            sens_focused = (focus_row == sens_row_idx)
+            pg.draw.rect(menu_screen, (55, 55, 70), sens_rect, border_radius=8)
+            pg.draw.rect(menu_screen, (255, 220, 100) if sens_focused else (90, 90, 110),
+                         sens_rect, width=2, border_radius=8)
+
+            sens_name, sens_val = sensitivities[sens_idx]
+            sens_label = font_item.render(f"<{sens_name}>", True, (255, 255, 255))
+            menu_screen.blit(sens_label, (sens_rect.centerx - sens_label.get_width() // 2,
+                                          sens_rect.centery - sens_label.get_height() // 2))
+
+            # Start button
+            start_rect = pg.Rect(275, 485, 250, 50)
+            start_hover = start_rect.collidepoint(mouse_pos)
+            pg.draw.rect(menu_screen, (40, 160, 70) if start_hover else (30, 130, 55),
+                         start_rect, border_radius=8)
+            start_label = font_item.render("START GAME", True, (255, 255, 255))
+            menu_screen.blit(start_label, (start_rect.centerx - start_label.get_width() // 2,
+                                           start_rect.centery - start_label.get_height() // 2))
+
+            hint_surf = font_hint.render("UP/DOWN: Navigate | LEFT/RIGHT: Change Sensitivity | ENTER/Click: Start",
+                                         True, (150, 150, 150))
+            menu_screen.blit(hint_surf, (400 - hint_surf.get_width() // 2, 565))
 
             pg.display.flip()
             self.clock.tick(60)
@@ -77,18 +114,34 @@ class Game:
                     sys.exit()
                 elif event.type == pg.KEYDOWN:
                     if event.key == pg.K_UP:
-                        selected = (selected - 1) % len(resolutions)
+                        focus_row = (focus_row - 1) % (sens_row_idx + 1)
+                        if focus_row < len(resolutions):
+                            res_idx = focus_row
                     elif event.key == pg.K_DOWN:
-                        selected = (selected + 1) % len(resolutions)
+                        focus_row = (focus_row + 1) % (sens_row_idx + 1)
+                        if focus_row < len(resolutions):
+                            res_idx = focus_row
+                    elif event.key == pg.K_LEFT and focus_row == sens_row_idx:
+                        sens_idx = (sens_idx - 1) % len(sensitivities)
+                    elif event.key == pg.K_RIGHT and focus_row == sens_row_idx:
+                        sens_idx = (sens_idx + 1) % len(sensitivities)
                     elif event.key in (pg.K_RETURN, pg.K_KP_ENTER):
-                        return resolutions[selected]
+                        return resolutions[res_idx], sensitivities[sens_idx][1]
                 elif event.type == pg.MOUSEBUTTONDOWN and event.button == 1:
-                    for rect, idx in option_rects:
+                    for rect, idx in res_rects:
                         if rect.collidepoint(event.pos):
-                            return resolutions[idx]
+                            res_idx = idx
+                    if sens_rect.collidepoint(event.pos):
+                        if event.pos[0] < sens_rect.centerx:
+                            sens_idx = (sens_idx - 1) % len(sensitivities)
+                        else:
+                            sens_idx = (sens_idx + 1) % len(sensitivities)
+                    if start_rect.collidepoint(event.pos):
+                        return resolutions[res_idx], sensitivities[sens_idx][1]
 
-    def apply_resolution(self, width, height):
+    def apply_settings(self, width, height, sensibility):
         settings.set_resolution(width, height)
+        settings.set_mouse_sensibility(sensibility)
         # Sync updated constants into modules that used `from settings import *`
         for mod in (player_module, raycasting_module, object_render_module,
                     sprite_object_module, object_handler_module, weapon_module,
