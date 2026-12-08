@@ -1,6 +1,8 @@
-import pygame as pg
+import ctypes
 import sys
+import pygame as pg
 import settings
+from settings import *
 import map as map_module
 import player as player_module
 import raycasting as raycasting_module
@@ -11,6 +13,13 @@ import weapon as weapon_module
 import sound as sound_module
 import pathfinding as pathfinding_module
 
+# Enable High-DPI awareness BEFORE pg.init() so Windows 150% scaling doesn't crop the window
+if sys.platform == "win32":
+    try:
+        ctypes.windll.shcore.SetProcessDpiAwareness(1)
+    except Exception:
+        ctypes.windll.user32.SetProcessDPIAware()
+
 
 class Game:
     def __init__(self):
@@ -19,20 +28,27 @@ class Game:
         self.delta_time = 1
         self.global_trigger = False
         self.global_event = pg.USEREVENT + 0
+        self.mouse_captured = False
 
-        # Show setup menu for resolution and mouse sensitivity
+        # Show setup menu first
         (chosen_w, chosen_h), chosen_sens = self.setup_menu()
         self.apply_settings(chosen_w, chosen_h, chosen_sens)
 
-        pg.mouse.set_visible(False)
-        pg.event.set_grab(True)
+        # Lock cursor & enable relative mouse mode once gameplay starts
+        self.set_mouse_capture(True)
         self.new_game()
+
+    def set_mouse_capture(self, captured: bool) -> None:
+        """Locks cursor inside window and enables SDL relative mouse mode for 360° rotation."""
+        self.mouse_captured = captured
+        pg.event.set_grab(captured)
+        pg.mouse.set_visible(not captured)
+        pg.mouse.get_rel()  # Flush accumulated delta so camera doesn't jump
 
     def setup_menu(self):
         menu_screen = pg.display.set_mode((800, 620))
         pg.display.set_caption("Doom 3D - Game Setup")
-        pg.mouse.set_visible(True)
-        pg.event.set_grab(False)
+        self.set_mouse_capture(False)
 
         font_title = pg.font.SysFont("arial", 38, bold=True)
         font_section = pg.font.SysFont("arial", 22, bold=True)
@@ -42,8 +58,8 @@ class Game:
         resolutions = settings.AVAILABLE_RESOLUTIONS
         sensitivities = settings.AVAILABLE_SENSIBILITIES
         res_idx = 2   # Default: 1600 x 900
-        sens_idx = 1  # Default: Medium (0.0003)
-        focus_row = 0 # 0..3 = resolution rows, 4 = sensitivity row
+        sens_idx = 1  # Default: Medium
+        focus_row = 0
 
         while True:
             menu_screen.fill((20, 20, 25))
@@ -73,7 +89,6 @@ class Game:
                 menu_screen.blit(label, (rect.centerx - label.get_width() // 2,
                                          rect.centery - label.get_height() // 2))
 
-            # Sensitivity selector row
             sens_row_idx = len(resolutions)
             sens_header = font_section.render("MOUSE SENSITIVITY", True, (180, 180, 190))
             menu_screen.blit(sens_header, (400 - sens_header.get_width() // 2, 375))
@@ -92,7 +107,6 @@ class Game:
             menu_screen.blit(sens_label, (sens_rect.centerx - sens_label.get_width() // 2,
                                           sens_rect.centery - sens_label.get_height() // 2))
 
-            # Start button
             start_rect = pg.Rect(275, 485, 250, 50)
             start_hover = start_rect.collidepoint(mouse_pos)
             pg.draw.rect(menu_screen, (40, 160, 70) if start_hover else (30, 130, 55),
@@ -142,7 +156,6 @@ class Game:
     def apply_settings(self, width, height, sensibility):
         settings.set_resolution(width, height)
         settings.set_mouse_sensibility(sensibility)
-        # Sync updated constants into modules that used `from settings import *`
         for mod in (player_module, raycasting_module, object_render_module,
                     sprite_object_module, object_handler_module, weapon_module,
                     sound_module, pathfinding_module):
@@ -150,7 +163,6 @@ class Game:
                 if key.isupper():
                     setattr(mod, key, val)
 
-        # Reset display subsystem before switching from unscaled menu to pg.SCALED
         pg.display.quit()
         pg.display.init()
         pg.time.set_timer(self.global_event, 40)
@@ -175,7 +187,7 @@ class Game:
         self.check_victory()
         pg.display.flip()
         self.delta_time = self.clock.tick(settings.FPS)
-        pg.display.set_caption(f'{self.clock.get_fps() :.1f}')
+        pg.display.set_caption(f'{self.clock.get_fps():.1f}')
 
     def draw(self):
         if settings.PROJECTION_MODE == '3D':
@@ -190,18 +202,24 @@ class Game:
     def check_events(self):
         self.global_trigger = False
         for event in pg.event.get():
-            if event.type == pg.QUIT or (event.type == pg.KEYDOWN and event.key == pg.K_ESCAPE):
+            if event.type == pg.QUIT:
                 pg.quit()
                 sys.exit()
             elif event.type == self.global_event:
                 self.global_trigger = True
-            self.player.single_fire_event(event)
+            elif event.type == pg.KEYDOWN and event.key == pg.K_ESCAPE:
+                self.set_mouse_capture(not self.mouse_captured)
+            elif event.type == pg.MOUSEBUTTONDOWN and not self.mouse_captured:
+                self.set_mouse_capture(True)
+            elif event.type == pg.WINDOWFOCUSLOST:
+                self.set_mouse_capture(False)
+            elif self.mouse_captured:
+                self.player.single_fire_event(event)
 
     def check_victory(self):
         if all(not npc.alive for npc in self.object_handler.npc_list):
             if self.victory_timer is None:
                 self.victory_timer = pg.time.get_ticks()
-            # Wait 1.2s so the final enemy's death animation finishes playing
             elif pg.time.get_ticks() - self.victory_timer > 1200:
                 self.object_renderer.victory()
                 pg.display.flip()
@@ -214,6 +232,7 @@ class Game:
             self.check_events()
             self.update()
             self.draw()
+
 
 if __name__ == "__main__":
     game = Game()
